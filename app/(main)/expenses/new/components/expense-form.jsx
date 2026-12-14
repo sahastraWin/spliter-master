@@ -101,11 +101,6 @@ export function ExpenseForm({
     name: ["amount", "category", "date", "paidByUserId", "splitType"],
   });
 
-  // You are the usual payer, so start there.
-  useEffect(() => {
-    if (currentUser) setValue("paidByUserId", currentUser._id);
-  }, [currentUser, setValue]);
-
   // A group brings its own member list; one-to-one is you plus whoever you add.
   const participants = useMemo(() => {
     if (!currentUser) return [];
@@ -120,6 +115,13 @@ export function ExpenseForm({
     return type === "group" ? [me] : [me, ...addedParticipants];
   }, [type, currentUser, selectedGroup, addedParticipants]);
   const participantKey = participants.map((p) => p.id).join();
+
+  // You are the usual payer. Fall back to you if the payer leaves the list.
+  useEffect(() => {
+    if (currentUser && !participants.some((p) => p.id === paidByUserId)) {
+      setValue("paidByUserId", currentUser._id);
+    }
+  }, [currentUser, participants, paidByUserId, setValue]);
 
   const handleGroupChange = useCallback(
     (group) => {

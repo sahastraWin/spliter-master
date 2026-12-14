@@ -44,6 +44,10 @@ export const createExpense = mutation({
       throw new Error("You must be part of the expense you are adding");
     }
 
+    if (!(args.amount > 0) || args.splits.some((s) => !(s.amount >= 0))) {
+      throw new Error("Amounts cannot be negative");
+    }
+
     // Verify that splits add up to the total amount (with small tolerance for floating point issues)
     const totalSplitAmount = args.splits.reduce(
       (sum, split) => sum + split.amount,

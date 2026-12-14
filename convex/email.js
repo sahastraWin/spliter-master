@@ -18,7 +18,7 @@ export const sendEmail = action({
     const resend = new Resend(args.apiKey);
 
     try {
-      const result = await resend.emails.send({
+      const { data, error } = await resend.emails.send({
         from: "Splitr <onboarding@resend.dev>",
         to: args.to,
         subject: args.subject,
@@ -27,8 +27,12 @@ export const sendEmail = action({
       });
 
      
+      if (error) {
+        console.error("Failed to send email:", error);
+        return { success: false, error: error.message };
+      }
 
-      return { success: true, id: result.id };
+      return { success: true, id: data.id };
     } catch (error) {
       console.error("Failed to send email:", error);
       return { success: false, error: error.message };

@@ -29,7 +29,7 @@ function Stat({ label, value }) {
 export function ExpenseSummary({ monthlySpending, totalSpent }) {
   const chartData =
     monthlySpending?.map((item) => ({
-      name: MONTHS[new Date(item.month).getMonth()],
+      name: MONTHS[new Date(item.month).getUTCMonth()],
       amount: item.total,
     })) ?? [];
 

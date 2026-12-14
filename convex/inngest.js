@@ -94,7 +94,7 @@ export const getUsersWithOutstandingDebts = query({
       /* ── 3) build debts[] list with only POSITIVE balances ──────────── */
       const debts = [];
       for (const [counterId, { amount, since }] of ledger) {
-        if (amount > 0) {
+        if (amount >= 0.005) {
           const counter = await getUser(counterId);
           debts.push({
             userId: counterId,

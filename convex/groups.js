@@ -165,10 +165,10 @@ export const getGroupExpenses = query({
       ...m,
       totalBalance: totals[m.id],
       owes: Object.entries(ledger[m.id])
-        .filter(([, v]) => v > 0)
+        .filter(([, v]) => v >= 0.005)
         .map(([to, amount]) => ({ to, amount })),
       owedBy: ids
-        .filter((other) => ledger[other][m.id] > 0)
+        .filter((other) => ledger[other][m.id] >= 0.005)
         .map((other) => ({ from: other, amount: ledger[other][m.id] })),
     }));
 

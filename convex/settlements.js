@@ -144,10 +144,10 @@ export const getSettlementData = query({
       for (const st of settlements) {
         if (st.paidByUserId === me._id) {
           // I paid them ⇒ my owing goes down
-          owing = Math.max(0, owing - st.amount);
+          owing -= st.amount;
         } else {
           // They paid me ⇒ their owing goes down
-          owed = Math.max(0, owed - st.amount);
+          owed -= st.amount;
         }
       }
 
@@ -208,16 +208,10 @@ export const getSettlementData = query({
       for (const st of settlements) {
         // we only care if ONE side is me
         if (st.paidByUserId === me._id && balances[st.receivedByUserId]) {
-          balances[st.receivedByUserId].owing = Math.max(
-            0,
-            balances[st.receivedByUserId].owing - st.amount
-          );
+          balances[st.receivedByUserId].owing -= st.amount;
         }
         if (st.receivedByUserId === me._id && balances[st.paidByUserId]) {
-          balances[st.paidByUserId].owed = Math.max(
-            0,
-            balances[st.paidByUserId].owed - st.amount
-          );
+          balances[st.paidByUserId].owed -= st.amount;
         }
       }
 

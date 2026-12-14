@@ -16,8 +16,6 @@ export const getUserBalances = query({
     );
 
     /* tallies */
-    let youOwe = 0;
-    let youAreOwed = 0;
     const balanceByUser = {};
 
     for (const e of expenses) {
@@ -27,11 +25,9 @@ export const getUserBalances = query({
       if (isPayer) {
         for (const s of e.splits) {
           if (s.userId === user._id || s.paid) continue;
-          youAreOwed += s.amount;
           (balanceByUser[s.userId] ??= { owed: 0, owing: 0 }).owed += s.amount;
         }
       } else if (mySplit && !mySplit.paid) {
-        youOwe += mySplit.amount;
         (balanceByUser[e.paidByUserId] ??= { owed: 0, owing: 0 }).owing +=
           mySplit.amount;
       }
@@ -46,11 +42,9 @@ export const getUserBalances = query({
 
     for (const s of settlements) {
       if (s.paidByUserId === user._id) {
-        youOwe -= s.amount;
         (balanceByUser[s.receivedByUserId] ??= { owed: 0, owing: 0 }).owing -=
           s.amount;
       } else {
-        youAreOwed -= s.amount;
         (balanceByUser[s.paidByUserId] ??= { owed: 0, owing: 0 }).owed -=
           s.amount;
       }
@@ -61,7 +55,7 @@ export const getUserBalances = query({
     const youAreOwedByList = [];
     for (const [uid, { owed, owing }] of Object.entries(balanceByUser)) {
       const net = owed - owing;
-      if (net === 0) continue;
+      if (Math.abs(net) < 0.005) continue;
       const counterpart = await ctx.db.get(uid);
       const base = {
         userId: uid,
@@ -74,6 +68,11 @@ export const getUserBalances = query({
 
     youOweList.sort((a, b) => b.amount - a.amount);
     youAreOwedByList.sort((a, b) => b.amount - a.amount);
+
+    // Summed from the netted lists, so the totals always match the people shown
+    const sum = (list) => list.reduce((total, p) => total + p.amount, 0);
+    const youOwe = sum(youOweList);
+    const youAreOwed = sum(youAreOwedByList);
 
     return {
       youOwe,
