@@ -1,30 +1,37 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { api } from "@/convex/_generated/api";
-import { useConvexMutation, useConvexQuery } from "@/hooks/use-convex-query";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { toast } from "sonner";
-import { ParticipantSelector } from "./participant-selector";
-import { GroupSelector } from "./group-selector";
-import { CategorySelector } from "./category-selector";
-import { SplitSelector } from "./split-selector";
-import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
+import { CalendarIcon } from "lucide-react";
+import { toast } from "sonner";
+import { PageSkeleton } from "@/components/shared/states";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
-  Popover, 
+  Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
-import { CalendarIcon } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { api } from "@/convex/_generated/api";
+import { useConvexMutation, useConvexQuery } from "@/hooks/use-convex-query";
 import { getAllCategories } from "@/lib/expense-categories";
+import { CategorySelector } from "./category-selector";
+import { GroupSelector } from "./group-selector";
+import { ParticipantSelector } from "./participant-selector";
+import { SplitSelector } from "./split-selector";
 
 // Form schema validation
 const expenseSchema = z.object({
@@ -42,15 +49,29 @@ const expenseSchema = z.object({
   groupId: z.string().optional(),
 });
 
-export function ExpenseForm({ type = "individual", onSuccess }) {
-  const [participants, setParticipants] = useState([]);
-  const [selectedDate, setSelectedDate] = useState(new Date());
+function FieldError({ error }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="text-sm text-negative">
+      {error.message}
+    </p>
+  );
+}
+
+export function ExpenseForm({
+  type = "individual",
+  initialGroupId,
+  initialPerson,
+  onSuccess,
+}) {
+  const [addedParticipants, setAddedParticipants] = useState(
+    initialPerson ? [initialPerson] : []
+  );
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [splits, setSplits] = useState([]);
 
   // Mutations and queries
   const { data: currentUser } = useConvexQuery(api.users.getCurrentUser);
-
   const createExpense = useConvexMutation(api.expenses.createExpense);
   const categories = getAllCategories();
 
@@ -59,7 +80,7 @@ export function ExpenseForm({ type = "individual", onSuccess }) {
     register,
     handleSubmit,
     setValue,
-    watch,
+    control,
     reset,
     formState: { errors, isSubmitting },
   } = useForm({
@@ -67,32 +88,46 @@ export function ExpenseForm({ type = "individual", onSuccess }) {
     defaultValues: {
       description: "",
       amount: "",
-      category: "",
+      category: "foodDrink",
       date: new Date(),
-      paidByUserId: currentUser?._id || "",
+      paidByUserId: "",
       splitType: "equal",
       groupId: undefined,
     },
   });
 
-  // Watch for changes
-  const amountValue = watch("amount");
-  const paidByUserId = watch("paidByUserId");
+  const [amountValue, category, date, paidByUserId, splitType] = useWatch({
+    control,
+    name: ["amount", "category", "date", "paidByUserId", "splitType"],
+  });
 
-  // When a user is added or removed, update the participant list
+  // You are the usual payer, so start there.
   useEffect(() => {
-    if (participants.length === 0 && currentUser) {
-      // Always add the current user as a participant
-      setParticipants([
-        {
-          id: currentUser._id,
-          name: currentUser.name,
-          email: currentUser.email,
-          imageUrl: currentUser.imageUrl,
-        },
-      ]);
-    }
-  }, [currentUser, participants]);
+    if (currentUser) setValue("paidByUserId", currentUser._id);
+  }, [currentUser, setValue]);
+
+  // A group brings its own member list; one-to-one is you plus whoever you add.
+  const participants = useMemo(() => {
+    if (!currentUser) return [];
+    if (type === "group" && selectedGroup) return selectedGroup.members;
+
+    const me = {
+      id: currentUser._id,
+      name: currentUser.name,
+      email: currentUser.email,
+      imageUrl: currentUser.imageUrl,
+    };
+    return type === "group" ? [me] : [me, ...addedParticipants];
+  }, [type, currentUser, selectedGroup, addedParticipants]);
+  const participantKey = participants.map((p) => p.id).join();
+
+  const handleGroupChange = useCallback(
+    (group) => {
+      setSelectedGroup(group);
+      setValue("groupId", group.id);
+    },
+    [setValue]
+  );
 
   // Handle form submission
   const onSubmit = async (data) => {
@@ -111,11 +146,10 @@ export function ExpenseForm({ type = "individual", onSuccess }) {
         (sum, split) => sum + split.amount,
         0
       );
-      const tolerance = 0.01;
 
-      if (Math.abs(totalSplitAmount - amount) > tolerance) {
+      if (Math.abs(totalSplitAmount - amount) > 0.01) {
         toast.error(
-          `Split amounts don't add up to the total. Please adjust your splits.`
+          "Split amounts don't add up to the total. Please adjust your splits."
         );
         return;
       }
@@ -126,8 +160,8 @@ export function ExpenseForm({ type = "individual", onSuccess }) {
       // Create the expense
       await createExpense.mutate({
         description: data.description,
-        amount: amount,
-        category: data.category || "Other",
+        amount,
+        category: data.category || "other",
         date: data.date.getTime(), // Convert to timestamp
         paidByUserId: data.paidByUserId,
         splitType: data.splitType,
@@ -135,230 +169,173 @@ export function ExpenseForm({ type = "individual", onSuccess }) {
         groupId,
       });
 
-      toast.success("Expense created successfully!");
-      reset(); // Reset form
+      toast.success("Expense added");
+      reset();
 
-      const otherParticipant = participants.find(
-        (p) => p.id !== currentUser._id
-      );
-      const otherUserId = otherParticipant?.id;
-
-      if (onSuccess) onSuccess(type === "individual" ? otherUserId : groupId);
+      const other = participants.find((p) => p.id !== currentUser._id);
+      onSuccess?.(type === "individual" ? other?.id : groupId);
     } catch (error) {
       toast.error("Failed to create expense: " + error.message);
     }
   };
 
-  if (!currentUser) return null;
+  if (!currentUser) return <PageSkeleton />;
+
+  const needsPeople =
+    type === "group" ? !selectedGroup : participants.length <= 1;
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-      <div className="space-y-4">
-        {/* Description and amount */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label htmlFor="description">Description</Label>
-            <Input
-              id="description"
-              placeholder="Lunch, movie tickets, etc."
-              {...register("description")}
-            />
-            {errors.description && (
-              <p className="text-sm text-red-500">
-                {errors.description.message}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="amount">Amount</Label>
-            <Input
-              id="amount"
-              placeholder="0.00"
-              type="number"
-              step="0.01"
-              min="0.01"
-              {...register("amount")}
-            />
-            {errors.amount && (
-              <p className="text-sm text-red-500">{errors.amount.message}</p>
-            )}
-          </div>
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
+      {/* The amount is the point of this screen, so it leads. */}
+      <div className="space-y-2 rounded-lg bg-muted p-4 text-center">
+        <Label htmlFor="amount" className="justify-center text-muted-foreground">
+          Amount
+        </Label>
+        <div className="flex items-center justify-center gap-1 font-display font-extrabold">
+          <span className="text-3xl text-muted-foreground">$</span>
+          <input
+            id="amount"
+            type="number"
+            inputMode="decimal"
+            step="0.01"
+            min="0.01"
+            placeholder="0.00"
+            autoFocus
+            aria-invalid={!!errors.amount}
+            className="figure w-48 rounded-md border-b-2 border-input bg-transparent text-center text-5xl outline-none placeholder:text-muted-foreground/50 focus:border-primary"
+            {...register("amount")}
+          />
         </div>
+        <FieldError error={errors.amount} />
+      </div>
 
-        {/* Category and date */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label htmlFor="category">Category</Label>
+      <div className="space-y-2">
+        <Label htmlFor="description">Description</Label>
+        <Input
+          id="description"
+          placeholder="Lunch, movie tickets, etc."
+          aria-invalid={!!errors.description}
+          {...register("description")}
+        />
+        <FieldError error={errors.description} />
+      </div>
 
-            <CategorySelector
-              categories={categories || []}
-              onChange={(categoryId) => {
-                if (categoryId) {
-                  setValue("category", categoryId);
-                }
-              }}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label>Date</Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(
-                    "w-full justify-start text-left font-normal",
-                    !selectedDate && "text-muted-foreground"
-                  )}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {selectedDate ? (
-                    format(selectedDate, "PPP")
-                  ) : (
-                    <span>Pick a date</span>
-                  )}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0">
-                <Calendar
-                  mode="single"
-                  selected={selectedDate}
-                  onSelect={(date) => {
-                    setSelectedDate(date);
-                    setValue("date", date);
-                  }}
-                  initialFocus
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
-        </div>
-
-        {/* Group selector (for group expenses) */}
-        {type === "group" && (
-          <div className="space-y-2">
-            <Label>Group</Label>
-            <GroupSelector
-              onChange={(group) => {
-                // Only update if the group has changed to prevent loops
-                if (!selectedGroup || selectedGroup.id !== group.id) {
-                  setSelectedGroup(group);
-                  setValue("groupId", group.id);
-
-                  // Update participants with the group members
-                  if (group.members && Array.isArray(group.members)) {
-                    // Set the participants once, don't re-set if they're the same
-                    setParticipants(group.members);
-                  }
-                }
-              }}
-            />
-            {!selectedGroup && (
-              <p className="text-xs text-amber-600">
-                Please select a group to continue
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* Participants (for individual expenses) */}
-        {type === "individual" && (
-          <div className="space-y-2">
-            <Label>Participants</Label>
-            <ParticipantSelector
-              participants={participants}
-              onParticipantsChange={setParticipants}
-            />
-            {participants.length <= 1 && (
-              <p className="text-xs text-amber-600">
-                Please add at least one other participant
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* Paid by selector */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label>Paid by</Label>
-          <select
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            {...register("paidByUserId")}
-          >
-            <option value="">Select who paid</option>
-            {participants.map((participant) => (
-              <option key={participant.id} value={participant.id}>
-                {participant.id === currentUser._id ? "You" : participant.name}
-              </option>
-            ))}
-          </select>
-          {errors.paidByUserId && (
-            <p className="text-sm text-red-500">
-              {errors.paidByUserId.message}
+          <Label htmlFor="category">Category</Label>
+          <CategorySelector
+            categories={categories}
+            value={category}
+            onChange={(value) => setValue("category", value)}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="date">Date</Label>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                id="date"
+                type="button"
+                variant="outline"
+                className="h-11 w-full justify-start bg-field font-normal"
+              >
+                <CalendarIcon />
+                {date ? format(date, "PPP") : "Pick a date"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0">
+              <Calendar
+                mode="single"
+                required
+                selected={date}
+                onSelect={(value) => setValue("date", value)}
+                autoFocus
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+      </div>
+
+      {type === "group" ? (
+        <div className="space-y-2">
+          <Label htmlFor="group">Group</Label>
+          <GroupSelector
+            initialGroupId={initialGroupId}
+            onChange={handleGroupChange}
+          />
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <Label>Split with</Label>
+          <ParticipantSelector
+            participants={participants}
+            currentUserId={currentUser._id}
+            onParticipantsChange={(next) =>
+              setAddedParticipants(
+                next.filter((p) => p.id !== currentUser._id)
+              )
+            }
+          />
+          {needsPeople && (
+            <p className="text-sm text-muted-foreground">
+              Add the other person to continue.
             </p>
           )}
         </div>
+      )}
 
-        {/* Split type */}
-        <div className="space-y-2">
-          <Label>Split type</Label>
-          <Tabs
-            defaultValue="equal"
-            onValueChange={(value) => setValue("splitType", value)}
-          >
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="equal">Equal</TabsTrigger>
-              <TabsTrigger value="percentage">Percentage</TabsTrigger>
-              <TabsTrigger value="exact">Exact Amounts</TabsTrigger>
-            </TabsList>
-            <TabsContent value="equal" className="pt-4">
-              <p className="text-sm text-muted-foreground">
-                Split equally among all participants
-              </p>
-              <SplitSelector
-                type="equal"
-                amount={parseFloat(amountValue) || 0}
-                participants={participants}
-                paidByUserId={paidByUserId}
-                onSplitsChange={setSplits} // Use setSplits directly
-              />
-            </TabsContent>
-            <TabsContent value="percentage" className="pt-4">
-              <p className="text-sm text-muted-foreground">
-                Split by percentage
-              </p>
-              <SplitSelector
-                type="percentage"
-                amount={parseFloat(amountValue) || 0}
-                participants={participants}
-                paidByUserId={paidByUserId}
-                onSplitsChange={setSplits} // Use setSplits directly
-              />
-            </TabsContent>
-            <TabsContent value="exact" className="pt-4">
-              <p className="text-sm text-muted-foreground">
-                Enter exact amounts
-              </p>
-              <SplitSelector
-                type="exact"
-                amount={parseFloat(amountValue) || 0}
-                participants={participants}
-                paidByUserId={paidByUserId}
-                onSplitsChange={setSplits} // Use setSplits directly
-              />
-            </TabsContent>
-          </Tabs>
-        </div>
-      </div>
-
-      <div className="flex justify-end">
-        <Button
-          type="submit"
-          disabled={isSubmitting || participants.length <= 1}
+      <div className="space-y-2">
+        <Label htmlFor="paidBy">Paid by</Label>
+        <Select
+          value={paidByUserId}
+          onValueChange={(value) => value && setValue("paidByUserId", value)}
         >
-          {isSubmitting ? "Creating..." : "Create Expense"}
-        </Button>
+          <SelectTrigger id="paidBy" className="w-full">
+            <SelectValue placeholder="Select who paid" />
+          </SelectTrigger>
+          <SelectContent>
+            {participants.map((participant) => (
+              <SelectItem key={participant.id} value={participant.id}>
+                {participant.id === currentUser._id ? "You" : participant.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <FieldError error={errors.paidByUserId} />
       </div>
+
+      <div className="space-y-3">
+        <Label>Split</Label>
+        <Tabs
+          value={splitType}
+          onValueChange={(value) => setValue("splitType", value)}
+        >
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="equal">Equally</TabsTrigger>
+            <TabsTrigger value="percentage">By %</TabsTrigger>
+            <TabsTrigger value="exact">By amount</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <SplitSelector
+          // A fresh start whenever the method or the people change.
+          key={`${splitType}:${participantKey}`}
+          type={splitType}
+          amount={parseFloat(amountValue) || 0}
+          participants={participants}
+          currentUserId={currentUser._id}
+          onSplitsChange={setSplits}
+        />
+      </div>
+
+      <Button
+        type="submit"
+        size="lg"
+        className="w-full"
+        disabled={isSubmitting || needsPeople}
+      >
+        {isSubmitting ? "Adding..." : "Add expense"}
+      </Button>
     </form>
   );
 }

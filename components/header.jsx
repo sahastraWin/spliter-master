@@ -1,100 +1,164 @@
 "use client";
 
-import {
-  SignedIn,
-  SignedOut,
-  SignInButton,
-  SignUpButton,
-  UserButton,
-} from "@clerk/nextjs";
-import React from "react";
-import { Button } from "./ui/button";
-import { LayoutDashboard } from "lucide-react";
-import Link from "next/link";
-//import { SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
-import { useStoreUser } from "@/hooks/use-store-user";
-import { BarLoader } from "react-spinners";
+import { SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { Authenticated, Unauthenticated } from "convex/react";
+import { LayoutDashboard, Plus, Users } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-export default function Header(){
+import { BarLoader } from "react-spinners";
+import { ThemeSwitcher } from "@/components/theme-switcher";
+import { Button } from "@/components/ui/button";
+import { useStoreUser } from "@/hooks/use-store-user";
+import { cn } from "@/lib/utils";
+
+const DASHBOARD = { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard };
+const ADD = { href: "/expenses/new", label: "Add", icon: Plus };
+const CONTACTS = { href: "/contacts", label: "Contacts", icon: Users };
+
+const isActive = (path, href) =>
+  path === href ||
+  (href === "/contacts" &&
+    (path.startsWith("/groups") || path.startsWith("/person")));
+
+export default function Header() {
   const { isLoading } = useStoreUser();
   const path = usePathname();
 
   return (
-     <header className="fixed top-0 w-full border-b bg-white/95 backdrop-blur z-50 supports-[backdrop-filter]:bg-white/60">
-      <nav className="container mx-auto px-4 h-16 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2">
-          <Image
-            src={"/logos/logo.png"}
-            alt="Vehiql Logo"
-            width={200}
-            height={60}
-            className="h-11 w-auto object-contain"
-          />
-        </Link>
-
-             {path === "/" && (
-          <div className="hidden md:flex items-center gap-6">
-            <Link
-              href="#features"
-              className="text-sm font-medium hover:text-green-600 transition"
-            >
-              Features
+    <>
+      <header className="fixed top-0 z-40 w-full border-b bg-background/85 backdrop-blur-md">
+        <nav className="page-shell flex h-16 items-center justify-between gap-3">
+          <div className="flex items-center gap-8">
+            <Link href="/" className="rounded-md">
+              <Image
+                src="/logos/logo.png"
+                alt="Splitr home"
+                width={200}
+                height={90}
+                priority
+                className="h-9 w-auto object-contain"
+              />
             </Link>
-            <Link
-              href="#how-it-works"
-              className="text-sm font-medium hover:text-green-600 transition"
-            >
-              How It Works
-            </Link>
-          </div>
-        )}
-        <div className="flex items-center gap-4">
 
             <Authenticated>
-            <Link href="/dashboard">
-              <Button
-                variant="outline"
-                className="hidden md:inline-flex items-center gap-2 hover:text-green-600 hover:border-green-600 transition"
+              <div
+                className={cn(
+                  "hidden items-center gap-1",
+                  path !== "/" && "md:flex"
+                )}
               >
-                <LayoutDashboard className="h-4 w-4" />
-                Dashboard
-              </Button>
-              <Button variant="ghost" className="md:hidden w-10 h-10 p-0">
-                <LayoutDashboard className="h-4 w-4" />
-              </Button>
-            </Link>
+                {[DASHBOARD, CONTACTS].map(({ href, label }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={isActive(path, href) ? "page" : undefined}
+                    className={cn(
+                      "rounded-md px-3 py-2 text-sm font-semibold transition-colors",
+                      isActive(path, href)
+                        ? "bg-accent text-accent-foreground"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </div>
+            </Authenticated>
+          </div>
 
-            <UserButton
-              appearance={{
-                elements: {
-                  avatarBox: "w-10 h-10",
-                  userButtonPopoverCard: "shadow-xl",
-                  userPreviewMainIdentifier: "font-semibold",
-                },
-              }}
-              afterSignOutUrl="/"
-            />
-          </Authenticated>
+          {path === "/" && (
+            <div className="hidden items-center gap-6 lg:flex">
+              {[
+                ["#features", "Features"],
+                ["#how-it-works", "How it works"],
+              ].map(([href, label]) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  {label}
+                </Link>
+              ))}
+            </div>
+          )}
 
-          
-        <Unauthenticated>
-            <SignInButton>
-              <Button variant="ghost">Sign In</Button>
-            </SignInButton>
+          <div className="flex items-center gap-2">
+            <ThemeSwitcher />
 
-            <SignUpButton>
-              <Button className="bg-green-600 hover:bg-green-700 border-none">
-                Get Started
-              </Button>
-            </SignUpButton>
-          </Unauthenticated>
-    </div>
+            <Authenticated>
+              {path === "/" ? (
+                <Button asChild size="sm">
+                  <Link href="/dashboard">Dashboard</Link>
+                </Button>
+              ) : path === ADD.href ? null : (
+                <Button asChild size="sm" className="hidden md:inline-flex">
+                  <Link href="/expenses/new">
+                    <Plus />
+                    Add expense
+                  </Link>
+                </Button>
+              )}
+              <UserButton
+                appearance={{ elements: { avatarBox: "w-9 h-9" } }}
+                afterSignOutUrl="/"
+              />
+            </Authenticated>
+
+            <Unauthenticated>
+              <SignInButton>
+                <Button variant="ghost" size="sm">
+                  Sign in
+                </Button>
+              </SignInButton>
+              <SignUpButton>
+                <Button size="sm">Get started</Button>
+              </SignUpButton>
+            </Unauthenticated>
+          </div>
+        </nav>
+        {isLoading && (
+          <BarLoader
+            width="100%"
+            height={2}
+            color="var(--primary)"
+            className="!absolute bottom-0"
+          />
+        )}
+      </header>
+
+      {/* Phones get the three everyday destinations within thumb reach. */}
+      {path !== "/" && (
+        <Authenticated>
+          <nav
+            aria-label="Primary"
+            className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+          >
+            {[DASHBOARD, ADD, CONTACTS].map(({ href, label, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                aria-current={isActive(path, href) ? "page" : undefined}
+                className={cn(
+                  "flex h-16 flex-col items-center justify-center gap-1 text-xs font-semibold",
+                  isActive(path, href) ? "text-primary" : "text-muted-foreground"
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex h-7 w-12 items-center justify-center rounded-full",
+                    href === ADD.href && "bg-primary text-primary-foreground"
+                  )}
+                >
+                  <Icon className="size-5" />
+                </span>
+                {label}
+              </Link>
+            ))}
           </nav>
-           {isLoading && <BarLoader width={"100%"} color="#36d7b7" />}
-    </header>
+        </Authenticated>
+      )}
+    </>
   );
-};
-
-
+}

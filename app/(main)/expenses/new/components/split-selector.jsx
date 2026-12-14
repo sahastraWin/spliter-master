@@ -1,278 +1,181 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useUser } from "@clerk/nextjs";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useEffect, useMemo, useState } from "react";
+import { SplitBar } from "@/components/shared/split-bar";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
+import { formatMoney } from "@/lib/money";
+
+/** Number box that leaves your typing alone until you move on. */
+function NumberField({ value, decimals, onCommit, ...props }) {
+  const [draft, setDraft] = useState(null);
+
+  return (
+    <Input
+      type="number"
+      inputMode="decimal"
+      min="0"
+      value={draft ?? value.toFixed(decimals)}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        onCommit(parseFloat(e.target.value) || 0);
+      }}
+      onFocus={(e) => e.target.select()}
+      onBlur={() => setDraft(null)}
+      {...props}
+    />
+  );
+}
 
 export function SplitSelector({
   type,
   amount,
   participants,
-  paidByUserId,
+  currentUserId,
   onSplitsChange,
 }) {
-  const { user } = useUser();
-  const [splits, setSplits] = useState([]);
-  const [totalPercentage, setTotalPercentage] = useState(0);
-  const [totalAmount, setTotalAmount] = useState(0);
+  // Values the user typed; everyone else keeps an even share.
+  // Exact amounts are tied to the total they were entered against.
+  const [edits, setEdits] = useState({ amount, values: {} });
+  const values = useMemo(
+    () => (type === "exact" && edits.amount !== amount ? {} : edits.values),
+    [type, edits, amount]
+  );
 
-  // Calculate splits when inputs change
+  const splits = useMemo(() => {
+    if (!amount || amount <= 0 || participants.length === 0) return [];
+    const count = participants.length;
+
+    return participants.map((participant) => {
+      let share = amount / count;
+      let percentage = 100 / count;
+      const edited = values[participant.id];
+
+      if (type === "percentage" && edited !== undefined) {
+        percentage = edited;
+        share = (amount * edited) / 100;
+      } else if (type === "exact" && edited !== undefined) {
+        share = edited;
+        percentage = (edited / amount) * 100;
+      }
+
+      return {
+        userId: participant.id,
+        name: participant.name,
+        imageUrl: participant.imageUrl,
+        amount: share,
+        percentage,
+      };
+    });
+  }, [type, amount, participants, values]);
+
   useEffect(() => {
-    if (!amount || amount <= 0 || participants.length === 0) {
-      return;
-    }
+    onSplitsChange(splits);
+  }, [splits, onSplitsChange]);
 
-    let newSplits = [];
+  const edit = (userId, value) =>
+    setEdits({ amount, values: { ...values, [userId]: value } });
 
-    if (type === "equal") {
-      // Equal splits
-      const shareAmount = amount / participants.length;
-      newSplits = participants.map((participant) => ({
-        userId: participant.id,
-        name: participant.name,
-        email: participant.email,
-        imageUrl: participant.imageUrl,
-        amount: shareAmount,
-        percentage: 100 / participants.length,
-        paid: participant.id === paidByUserId,
-      }));
-    } else if (type === "percentage") {
-      // Initialize percentage splits evenly
-      const evenPercentage = 100 / participants.length;
-      newSplits = participants.map((participant) => ({
-        userId: participant.id,
-        name: participant.name,
-        email: participant.email,
-        imageUrl: participant.imageUrl,
-        amount: (amount * evenPercentage) / 100,
-        percentage: evenPercentage,
-        paid: participant.id === paidByUserId,
-      }));
-    } else if (type === "exact") {
-      // Initialize exact splits evenly
-      const evenAmount = amount / participants.length;
-      newSplits = participants.map((participant) => ({
-        userId: participant.id,
-        name: participant.name,
-        email: participant.email,
-        imageUrl: participant.imageUrl,
-        amount: evenAmount,
-        percentage: (evenAmount / amount) * 100,
-        paid: participant.id === paidByUserId,
-      }));
-    }
-
-    setSplits(newSplits);
-
-    // Calculate totals
-    const newTotalAmount = newSplits.reduce(
-      (sum, split) => sum + split.amount,
-      0
+  if (!splits.length) {
+    return (
+      <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">
+        Enter an amount to preview each share.
+      </p>
     );
-    const newTotalPercentage = newSplits.reduce(
-      (sum, split) => sum + split.percentage,
-      0
-    );
+  }
 
-    setTotalAmount(newTotalAmount);
-    setTotalPercentage(newTotalPercentage);
-
-    // Notify parent about the split changes
-    if (onSplitsChange) {
-      onSplitsChange(newSplits);
-    }
-  }, [type, amount, participants, paidByUserId, onSplitsChange]);
-
-  // Update the percentage splits - no automatic adjustment of other values
-  const updatePercentageSplit = (userId, newPercentage) => {
-    // Update just this user's percentage and recalculate amount
-    const updatedSplits = splits.map((split) => {
-      if (split.userId === userId) {
-        return {
-          ...split,
-          percentage: newPercentage,
-          amount: (amount * newPercentage) / 100,
-        };
-      }
-      return split;
-    });
-
-    setSplits(updatedSplits);
-
-    // Recalculate totals
-    const newTotalAmount = updatedSplits.reduce(
-      (sum, split) => sum + split.amount,
-      0
-    );
-    const newTotalPercentage = updatedSplits.reduce(
-      (sum, split) => sum + split.percentage,
-      0
-    );
-
-    setTotalAmount(newTotalAmount);
-    setTotalPercentage(newTotalPercentage);
-
-    // Notify parent about the split changes
-    if (onSplitsChange) {
-      onSplitsChange(updatedSplits);
-    }
-  };
-
-  // Update the exact amount splits - no automatic adjustment of other values
-  const updateExactSplit = (userId, newAmount) => {
-    const parsedAmount = parseFloat(newAmount) || 0;
-
-    // Update just this user's amount and recalculate percentage
-    const updatedSplits = splits.map((split) => {
-      if (split.userId === userId) {
-        return {
-          ...split,
-          amount: parsedAmount,
-          percentage: amount > 0 ? (parsedAmount / amount) * 100 : 0,
-        };
-      }
-      return split;
-    });
-
-    setSplits(updatedSplits);
-
-    // Recalculate totals
-    const newTotalAmount = updatedSplits.reduce(
-      (sum, split) => sum + split.amount,
-      0
-    );
-    const newTotalPercentage = updatedSplits.reduce(
-      (sum, split) => sum + split.percentage,
-      0
-    );
-
-    setTotalAmount(newTotalAmount);
-    setTotalPercentage(newTotalPercentage);
-
-    // Notify parent about the split changes
-    if (onSplitsChange) {
-      onSplitsChange(updatedSplits);
-    }
-  };
-
-  // Check if totals are valid
-  const isPercentageValid = Math.abs(totalPercentage - 100) < 0.01;
-  const isAmountValid = Math.abs(totalAmount - amount) < 0.01;
+  const totalAmount = splits.reduce((sum, s) => sum + s.amount, 0);
+  const totalPercentage = splits.reduce((sum, s) => sum + s.percentage, 0);
+  const difference = amount - totalAmount;
+  const balanced = Math.abs(difference) <= 0.01;
 
   return (
-    <div className="space-y-4 mt-4">
-      {splits.map((split) => (
-        <div
-          key={split.userId}
-          className="flex items-center justify-between gap-4"
-        >
-          <div className="flex items-center gap-2 min-w-[120px]">
-            <Avatar className="h-7 w-7">
-              <AvatarImage src={split.imageUrl} />
-              <AvatarFallback>{split.name?.charAt(0) || "?"}</AvatarFallback>
-            </Avatar>
-            <span className="text-sm">
-              {split.userId === user?.id ? "You" : split.name}
-            </span>
-          </div>
+    <div className="space-y-3">
+      <SplitBar
+        label="How the bill is divided"
+        segments={splits.map((s) => ({ key: s.userId, value: s.amount }))}
+      />
 
-          {type === "equal" && (
-            <div className="text-right text-sm">
-              ${split.amount.toFixed(2)} ({split.percentage.toFixed(1)}%)
-            </div>
-          )}
-
-          {type === "percentage" && (
-            <div className="flex items-center gap-4 flex-1">
-              <Slider
-                value={[split.percentage]}
-                min={0}
-                max={100}
-                step={1}
-                onValueChange={(values) =>
-                  updatePercentageSplit(split.userId, values[0])
-                }
-                className="flex-1"
-              />
-              <div className="flex gap-1 items-center min-w-[100px]">
-                <Input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={split.percentage.toFixed(1)}
-                  onChange={(e) =>
-                    updatePercentageSplit(
-                      split.userId,
-                      parseFloat(e.target.value) || 0
-                    )
-                  }
-                  className="w-16 h-8"
-                />
-                <span className="text-sm text-muted-foreground">%</span>
-                <span className="text-sm ml-1">${split.amount.toFixed(2)}</span>
-              </div>
-            </div>
-          )}
-
-          {type === "exact" && (
-            <div className="flex items-center gap-2 flex-1">
-              <div className="flex-1"></div>
-              <div className="flex gap-1 items-center">
-                <span className="text-sm text-muted-foreground">$</span>
-                <Input
-                  type="number"
-                  min="0"
-                  max={amount * 2} // Allow values even higher than total for flexibility
-                  step="0.01"
-                  value={split.amount.toFixed(2)}
-                  onChange={(e) =>
-                    updateExactSplit(split.userId, e.target.value)
-                  }
-                  className="w-24 h-8"
-                />
-                <span className="text-sm text-muted-foreground ml-1">
-                  ({split.percentage.toFixed(1)}%)
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
-      ))}
-
-      {/* Total row */}
-      <div className="flex justify-between border-t pt-3 mt-3">
-        <span className="font-medium">Total</span>
-        <div className="text-right">
-          <span
-            className={`font-medium ${!isAmountValid ? "text-amber-600" : ""}`}
-          >
-            ${totalAmount.toFixed(2)}
-          </span>
-          {type !== "equal" && (
-            <span
-              className={`text-sm ml-2 ${!isPercentageValid ? "text-amber-600" : ""}`}
+      <ul className="divide-y">
+        {splits.map((split) => {
+          const name = split.userId === currentUserId ? "You" : split.name;
+          return (
+            <li
+              key={split.userId}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5"
             >
-              ({totalPercentage.toFixed(1)}%)
-            </span>
-          )}
-        </div>
-      </div>
+              <span className="flex min-w-28 flex-1 items-center gap-2 sm:flex-none">
+                <UserAvatar user={split} className="size-7" />
+                <span className="truncate text-sm font-medium">{name}</span>
+              </span>
 
-      {/* Validation warnings */}
-      {type === "percentage" && !isPercentageValid && (
-        <div className="text-sm text-amber-600 mt-2">
-          The percentages should add up to 100%.
-        </div>
-      )}
+              {type === "percentage" && (
+                <>
+                  <Slider
+                    aria-label={`${name} percentage`}
+                    value={[split.percentage]}
+                    min={0}
+                    max={100}
+                    step={1}
+                    onValueChange={([value]) => edit(split.userId, value)}
+                    className="order-last w-full sm:order-none sm:w-auto sm:flex-1"
+                  />
+                  <span className="flex items-center gap-1">
+                    <NumberField
+                      aria-label={`${name} percentage`}
+                      value={split.percentage}
+                      decimals={1}
+                      max="100"
+                      onCommit={(value) => edit(split.userId, value)}
+                      className="figure h-9 w-20 text-right"
+                    />
+                    <span className="text-sm text-muted-foreground">%</span>
+                  </span>
+                </>
+              )}
 
-      {type === "exact" && !isAmountValid && (
-        <div className="text-sm text-amber-600 mt-2">
-          The sum of all splits (${totalAmount.toFixed(2)}) should equal the
-          total amount (${amount.toFixed(2)}).
-        </div>
-      )}
+              {type === "exact" && (
+                <span className="ml-auto flex items-center gap-1">
+                  <span className="text-sm text-muted-foreground">$</span>
+                  <NumberField
+                    aria-label={`${name} amount`}
+                    value={split.amount}
+                    decimals={2}
+                    step="0.01"
+                    onCommit={(value) => edit(split.userId, value)}
+                    className="figure h-9 w-28 text-right"
+                  />
+                </span>
+              )}
+
+              {type !== "exact" && (
+                <span className="figure ml-auto w-24 text-right text-sm font-semibold">
+                  {formatMoney(split.amount)}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <p
+        role="status"
+        className={`figure flex justify-between rounded-md px-3 py-2 text-sm font-semibold ${
+          balanced ? "bg-positive-soft text-positive" : "bg-warning-soft text-warning"
+        }`}
+      >
+        <span>
+          {balanced
+            ? "Adds up"
+            : difference > 0
+              ? `${formatMoney(difference)} left to assign`
+              : `${formatMoney(difference)} over the total`}
+        </span>
+        <span>
+          {formatMoney(totalAmount)} · {totalPercentage.toFixed(0)}%
+        </span>
+      </p>
     </div>
   );
 }

@@ -1,151 +1,173 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { ChevronRight, Plus, Search, UserRound, Users } from "lucide-react";
+import { PageHeader } from "@/components/shared/page-header";
+import { EmptyState, PageSkeleton } from "@/components/shared/states";
+import { UserAvatar } from "@/components/shared/user-avatar";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { api } from "@/convex/_generated/api";
 import { useConvexQuery } from "@/hooks/use-convex-query";
-import { BarLoader } from "react-spinners";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Plus, Users, User } from "lucide-react";
 import { CreateGroupModal } from "./components/create-group-modal";
 
-export default function ContactsPage() {
-  const [isCreateGroupModalOpen, setIsCreateGroupModalOpen] = useState(false);
+function Row({ href, media, title, subtitle }) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-accent"
+      >
+        {media}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{title}</span>
+          <span className="block truncate text-sm text-muted-foreground">
+            {subtitle}
+          </span>
+        </span>
+        <ChevronRight className="size-4 text-muted-foreground" />
+      </Link>
+    </li>
+  );
+}
+
+function Contacts() {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [filter, setFilter] = useState("");
   const router = useRouter();
   const searchParams = useSearchParams();
+  const wantsNewGroup = searchParams.get("createGroup") === "true";
 
   const { data, isLoading } = useConvexQuery(api.contacts.getAllContacts);
 
-  // Check for the createGroup parameter when the component mounts
+  // Drop the parameter once the dialog it asked for is dismissed.
+  const closeModal = () => {
+    setIsModalOpen(false);
+    if (wantsNewGroup) router.replace("/contacts");
+  };
+
   useEffect(() => {
-    const createGroupParam = searchParams.get("createGroup");
+    document.title = "Contacts · Splitr";
+  }, []);
 
-    if (createGroupParam === "true") {
-      // Open the modal
-      setIsCreateGroupModalOpen(true);
-
-      // Remove the parameter from the URL
-      const url = new URL(window.location.href);
-      url.searchParams.delete("createGroup");
-
-      // Replace the current URL without the parameter
-      router.replace(url.pathname + url.search);
-    }
-  }, [searchParams, router]);
-
-  if (isLoading) {
-    return (
-      <div className="container mx-auto py-12">
-        <BarLoader width={"100%"} color="#36d7b7" />
-      </div>
-    );
-  }
+  if (isLoading) return <PageSkeleton />;
 
   const { users, groups } = data || { users: [], groups: [] };
+  const needle = filter.trim().toLowerCase();
+  const matches = (...fields) =>
+    fields.some((field) => field?.toLowerCase().includes(needle));
+  const people = users.filter((u) => matches(u.name, u.email));
+  const shownGroups = groups.filter((g) => matches(g.name, g.description));
 
   return (
-    <div className="container mx-auto py-6">
-      <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between mb-6">
-        <h1 className="text-5xl gradient-title">Contacts</h1>
-        <Button onClick={() => setIsCreateGroupModalOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" />
-          Create Group
-        </Button>
+    <div>
+      <PageHeader
+        title="Contacts"
+        description="Everyone you share costs with."
+        actions={
+          <Button onClick={() => setIsModalOpen(true)}>
+            <Plus />
+            Create group
+          </Button>
+        }
+      />
+
+      <div className="relative mb-6">
+        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          aria-label="Filter people and groups"
+          placeholder="Filter people and groups"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          className="pl-9"
+        />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Individual Contacts */}
-        <div>
-          <h2 className="text-xl font-bold mb-4 flex items-center">
-            <User className="mr-2 h-5 w-5" />
-            People
-          </h2>
-          {users.length === 0 ? (
-            <Card>
-              <CardContent className="py-6 text-center text-muted-foreground">
-                No contacts yet. Add an expense with someone to see them here.
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="flex flex-col gap-4">
-              {users.map((user) => (
-                <Link key={user.id} href={`/person/${user.id}`}>
-                  <Card className="hover:bg-muted/30 transition-colors cursor-pointer">
-                    <CardContent className="py-4">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <Avatar className="h-10 w-10">
-                            <AvatarImage src={user.imageUrl} />
-                            <AvatarFallback>
-                              {user.name.charAt(0)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <p className="font-medium">{user.name}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {user.email}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
+      <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>People ({people.length})</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {people.length === 0 ? (
+              <EmptyState
+                icon={UserRound}
+                title={needle ? "No matching people" : "No contacts yet"}
+                description={
+                  needle
+                    ? undefined
+                    : "Add an expense with someone to see them here."
+                }
+              />
+            ) : (
+              <ul>
+                {people.map((user) => (
+                  <Row
+                    key={user.id}
+                    href={`/person/${user.id}`}
+                    media={<UserAvatar user={user} className="size-10" />}
+                    title={user.name}
+                    subtitle={user.email}
+                  />
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
 
-        {/* Groups */}
-        <div>
-          <h2 className="text-xl font-bold mb-4 flex items-center">
-            <Users className="mr-2 h-5 w-5" />
-            Groups
-          </h2>
-          {groups.length === 0 ? (
-            <Card>
-              <CardContent className="py-6 text-center text-muted-foreground">
-                No groups yet. Create a group to start tracking shared expenses.
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="flex flex-col gap-4">
-              {groups.map((group) => (
-                <Link key={group.id} href={`/groups/${group.id}`}>
-                  <Card className="hover:bg-muted/30 transition-colors cursor-pointer">
-                    <CardContent className="py-4">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="bg-primary/10 p-2 rounded-md">
-                            <Users className="h-6 w-6 text-primary" />
-                          </div>
-                          <div>
-                            <p className="font-medium">{group.name}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {group.memberCount} members
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Groups ({shownGroups.length})</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {shownGroups.length === 0 ? (
+              <EmptyState
+                icon={Users}
+                title={needle ? "No matching groups" : "No groups yet"}
+                description={
+                  needle
+                    ? undefined
+                    : "Create a group to start tracking shared expenses."
+                }
+              />
+            ) : (
+              <ul>
+                {shownGroups.map((group) => (
+                  <Row
+                    key={group.id}
+                    href={`/groups/${group.id}`}
+                    media={
+                      <span className="flex size-10 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                        <Users className="size-[18px]" />
+                      </span>
+                    }
+                    title={group.name}
+                    subtitle={`${group.memberCount} members`}
+                  />
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       <CreateGroupModal
-        isOpen={isCreateGroupModalOpen}
-        onClose={() => setIsCreateGroupModalOpen(false)}
-        onSuccess={(groupId) => {
-          router.push(`/groups/${groupId}`);
-        }}
+        isOpen={isModalOpen || wantsNewGroup}
+        onClose={closeModal}
+        onSuccess={(groupId) => router.push(`/groups/${groupId}`)}
       />
     </div>
+  );
+}
+
+export default function ContactsPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Contacts />
+    </Suspense>
   );
 }

@@ -3,8 +3,8 @@
 import { useState, useEffect } from "react";
 import { useConvexQuery } from "@/hooks/use-convex-query";
 import { api } from "@/convex/_generated/api";
-import { BarLoader } from "react-spinners";
-import { Users } from "lucide-react";
+import Link from "next/link";
+import { Skeleton } from "@/components/shared/states";
 import {
   Select,
   SelectContent,
@@ -13,8 +13,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-export function GroupSelector({ onChange }) {
-  const [selectedGroupId, setSelectedGroupId] = useState("");
+export function GroupSelector({ initialGroupId = "", onChange }) {
+  const [selectedGroupId, setSelectedGroupId] = useState(initialGroupId);
 
   // Single query to get all data we need
   const { data, isLoading } = useConvexQuery(
@@ -29,50 +29,34 @@ export function GroupSelector({ onChange }) {
     }
   }, [data, onChange]);
 
-  const handleGroupChange = (groupId) => {
-    setSelectedGroupId(groupId);
-  };
-
-  if (isLoading) {
-    return <BarLoader width={"100%"} color="#36d7b7" />;
-  }
+  if (isLoading) return <Skeleton className="h-11 w-full" />;
 
   if (!data?.groups || data.groups.length === 0) {
     return (
-      <div className="text-sm text-amber-600 p-2 bg-amber-50 rounded-md">
-        You need to create a group first before adding a group expense.
-      </div>
+      <p className="rounded-md bg-warning-soft p-3 text-sm text-warning">
+        You need a group before adding a group expense.{" "}
+        <Link href="/contacts?createGroup=true" className="font-semibold underline">
+          Create one
+        </Link>
+      </p>
     );
   }
 
   return (
-    <div>
-      <Select value={selectedGroupId} onValueChange={handleGroupChange}>
-        <SelectTrigger className="w-full">
-          <SelectValue placeholder="Select a group" />
-        </SelectTrigger>
-        <SelectContent>
-          {data.groups.map((group) => (
-            <SelectItem key={group.id} value={group.id}>
-              <div className="flex items-center gap-2">
-                <div className="bg-primary/10 p-1 rounded-full">
-                  <Users className="h-3 w-3 text-primary" />
-                </div>
-                <span>{group.name}</span>
-                <span className="text-xs text-muted-foreground">
-                  ({group.memberCount} members)
-                </span>
-              </div>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-
-      {isLoading && selectedGroupId && (
-        <div className="mt-2">
-          <BarLoader width={"100%"} color="#36d7b7" />
-        </div>
-      )}
-    </div>
+    <Select value={selectedGroupId} onValueChange={setSelectedGroupId}>
+      <SelectTrigger id="group" className="w-full">
+        <SelectValue placeholder="Select a group" />
+      </SelectTrigger>
+      <SelectContent>
+        {data.groups.map((group) => (
+          <SelectItem key={group.id} value={group.id}>
+            <span>{group.name}</span>
+            <span className="text-xs text-muted-foreground">
+              {group.memberCount} members
+            </span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

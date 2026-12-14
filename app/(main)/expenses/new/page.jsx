@@ -1,44 +1,83 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { ExpenseForm } from "./components/expense-form";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { BackButton, PageHeader } from "@/components/shared/page-header";
+import { PageSkeleton } from "@/components/shared/states";
 import { Card, CardContent } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { api } from "@/convex/_generated/api";
+import { useConvexQuery } from "@/hooks/use-convex-query";
+import { ExpenseForm } from "./components/expense-form";
 
-export default function NewExpensePage() {
+function NewExpense({ groupId, personId, initialPerson }) {
   const router = useRouter();
 
   return (
-    <div className="container max-w-3xl mx-auto py-6">
-      <div className="mb-6">
-        <h1 className="text-5xl gradient-title">Add a new expense</h1>
-        <p className="text-muted-foreground mt-1">
-          Record a new expense to split with others
-        </p>
-      </div>
+    <Card>
+      <CardContent>
+        <Tabs
+          className="gap-6"
+          defaultValue={groupId ? "group" : "individual"}
+        >
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="individual">One person</TabsTrigger>
+            <TabsTrigger value="group">A group</TabsTrigger>
+          </TabsList>
+          <TabsContent value="individual">
+            <ExpenseForm
+              type="individual"
+              initialPerson={initialPerson}
+              onSuccess={(id) => router.push(`/person/${id ?? personId}`)}
+            />
+          </TabsContent>
+          <TabsContent value="group">
+            <ExpenseForm
+              type="group"
+              initialGroupId={groupId}
+              onSuccess={(id) => router.push(`/groups/${id}`)}
+            />
+          </TabsContent>
+        </Tabs>
+      </CardContent>
+    </Card>
+  );
+}
 
-      <Card>
-        <CardContent>
-          <Tabs className="pb-3" defaultValue="individual">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="individual">Individual Expense</TabsTrigger>
-              <TabsTrigger value="group">Group Expense</TabsTrigger>
-            </TabsList>
-            <TabsContent value="individual" className="mt-0">
-              <ExpenseForm
-                type="individual"
-                onSuccess={(id) => router.push(`/person/${id}`)}
-              />
-            </TabsContent>
-            <TabsContent value="group" className="mt-0">
-              <ExpenseForm
-                type="group"
-                onSuccess={(id) => router.push(`/groups/${id}`)}
-              />
-            </TabsContent>
-          </Tabs>
-        </CardContent>
-      </Card>
+// Arriving from someone's page: fetch them so they are already selected.
+function WithPerson({ personId }) {
+  const { data, isLoading } = useConvexQuery(
+    api.expenses.getExpensesBetweenUsers,
+    { userId: personId }
+  );
+
+  if (isLoading) return <PageSkeleton />;
+
+  return <NewExpense personId={personId} initialPerson={data?.otherUser} />;
+}
+
+function FromParams() {
+  const params = useSearchParams();
+  const personId = params.get("person");
+
+  return personId ? (
+    <WithPerson personId={personId} />
+  ) : (
+    <NewExpense groupId={params.get("group") ?? undefined} />
+  );
+}
+
+export default function NewExpensePage() {
+  return (
+    <div className="mx-auto max-w-2xl">
+      <BackButton />
+      <PageHeader
+        title="Add an expense"
+        description="Record who paid and how to split it."
+      />
+      <Suspense fallback={<PageSkeleton />}>
+        <FromParams />
+      </Suspense>
     </div>
   );
 }

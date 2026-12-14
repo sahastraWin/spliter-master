@@ -135,7 +135,11 @@ export const getSettlementData = query({
         )
         .collect();
 
-      const settlements = [...mySettlements, ...otherUserSettlements];
+      // only payments between the two of us, not ones either made to others
+      const settlements = [
+        ...mySettlements.filter((s) => s.receivedByUserId === other._id),
+        ...otherUserSettlements.filter((s) => s.receivedByUserId === me._id),
+      ];
 
       for (const st of settlements) {
         if (st.paidByUserId === me._id) {

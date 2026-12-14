@@ -1,333 +1,180 @@
-# 💸 Splitr
+<div align="center">
 
-> The smartest way to split expenses with friends.
+<img src="public/logos/logo.png" alt="Splitr" width="220" />
 
-An AI-powered full-stack expense splitting app — built with Next.js 15, Convex, Clerk, Inngest, Gemini AI, and Shadcn UI. Track shared expenses, split bills effortlessly, and settle up quickly. Never worry about who owes who again.
+### Split expenses. Simplify life.
 
-![Next.js](https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=flat-square&logo=typescript)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind-3-38bdf8?style=flat-square&logo=tailwindcss)
-![Convex](https://img.shields.io/badge/Convex-Database-orange?style=flat-square)
-![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
+Track shared costs with friends and groups, see who owes whom in real time, and settle up.
+
+**[Open the live app →](https://spliter-master.vercel.app)**
+
+![Next.js](https://img.shields.io/badge/Next.js-16-000?style=flat-square&logo=next.js)
+![React](https://img.shields.io/badge/React-19-149eca?style=flat-square&logo=react&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-38bdf8?style=flat-square&logo=tailwindcss&logoColor=white)
+![Convex](https://img.shields.io/badge/Convex-realtime-f3701e?style=flat-square)
+![Clerk](https://img.shields.io/badge/Clerk-auth-6c47ff?style=flat-square&logo=clerk&logoColor=white)
+
+[Screenshots](#-screenshots) · [Features](#-features) · [Themes](#-themes) · [Run it locally](#-run-it-locally) · [Deploy](#-deploy)
+
+<br />
+
+<img src="docs/screenshots/landing.png" alt="Splitr landing page" width="900" />
+
+</div>
 
 ---
 
 ## 📸 Screenshots
 
-| Landing Page | Dashboard | Group Expenses |
-|---|---|---|
-| Smart split, zero confusion | Track balances at a glance | Manage group debts easily |
+The signed-in screens below are filled with sample data.
 
----
+| Dashboard | Group ledger |
+|:---:|:---:|
+| <img src="docs/screenshots/dashboard-light.png" alt="Dashboard showing overall balance, people, groups and monthly spending" /> | <img src="docs/screenshots/group.png" alt="Group page with balances, members and expenses" /> |
 
-## ✨ Key Features
+## ✨ Features
 
-### 💬 Group Expenses
-- Create groups for roommates, trips, or events
-- Invite friends and manage members
-- Keep all group expenses organized in one place
+| | |
+|---|---|
+| 👥 **Groups and one-to-one** | Keep a trip, a flat or a single friend in its own ledger. |
+| ✂️ **Three ways to split** | Equally, by percentage or by exact amount, with a live preview that says what is still unassigned. |
+| 📒 **Readable ledger** | Every expense says what *you lent* or *you owe*. |
+| 🤝 **Settle up** | Record a payment, with the full balance one tap away. |
+| 📊 **Spending at a glance** | Your overall balance, who it involves, and your share month by month. |
+| ⚡ **Real time** | Convex pushes new expenses to everyone without a refresh. |
+| 📬 **Email jobs** | Daily payment reminders and a monthly AI spending summary. |
+| 📱 **Works on phones** | A bottom bar puts Dashboard, Add and Contacts within thumb reach. |
 
-### 🧠 Smart Settlements
-- AI-powered algorithm minimizes the number of transactions needed to settle up
-- Gemini AI generates personalized spending insights per user
-- Understand your financial patterns with intelligent summaries
+## 🎨 Themes
 
-### 📊 Expense Analytics
-- Track spending patterns across groups and individuals
-- Visual breakdown of shared costs
-- Historical expense timeline
+Pick one from the palette icon in the header. **System** follows your device, and the choice is remembered.
 
-### 🔔 Payment Reminders (Automated)
-- Inngest-powered CRON jobs send automated email reminders for pending debts
-- Resend integration for reliable email delivery
-- Reminder cadence handled fully server-side — no manual follow-ups
+| Light | Dark |
+|:---:|:---:|
+| <img src="docs/screenshots/dashboard-light.png" alt="Light theme" /> | <img src="docs/screenshots/dashboard-dark.png" alt="Dark theme" /> |
+| **Butter** (`#F4F0BB`) | **Lagoon** |
+| <img src="docs/screenshots/dashboard-butter.png" alt="Butter theme" /> | <img src="docs/screenshots/dashboard-lagoon.png" alt="Lagoon theme" /> |
 
-### ✂️ Multiple Split Types
-- Split equally among all members
-- Split by percentage
-- Split by exact custom amounts
+All colours are CSS variables in [`app/globals.css`](app/globals.css). To add a theme, copy one of the blocks there, then list its name in [`components/theme-provider.jsx`](components/theme-provider.jsx) and [`components/theme-switcher.jsx`](components/theme-switcher.jsx).
 
-### ⚡ Real-Time Updates
-- Powered by Convex — see new expenses and payments the moment friends add them
-- No refresh needed, everything syncs live
-
-### 🔐 Authentication (Clerk)
-- Secure sign-up and login via Clerk
-- Custom login and sign-up pages
-- User data synced to Convex database automatically
-
----
-
-## 🛠️ Tech Stack
+## 🛠️ Tech stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 15 (App Router), TypeScript, Tailwind CSS |
-| UI Components | Shadcn UI |
-| Backend / Database | Convex (real-time serverless DB) |
-| Authentication | Clerk |
-| AI | Google Gemini AI (spending insights) |
-| Background Jobs | Inngest (CRON jobs, reminders) |
-| Email | Resend |
-| Deployment | Vercel |
+| Framework | Next.js 16 (App Router), React 19, JavaScript |
+| Styling and UI | Tailwind CSS 4, shadcn/ui on Radix, Recharts, next-themes |
+| Data | Convex (real-time database and functions) |
+| Auth | Clerk |
+| Jobs and email | Inngest, Resend |
+| AI | Google Gemini |
+| Hosting | Vercel |
 
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-Make sure you have these installed:
-
-```bash
-node --version   # v18+ required (v20+ recommended)
-npm --version    # v9+
+```mermaid
+flowchart LR
+  U[Browser] -->|sign in| C[Clerk]
+  U <-->|live queries| X[(Convex)]
+  I[Inngest cron] -->|/api/inngest| N[Next.js on Vercel]
+  N --> X
+  N --> G[Gemini]
+  X --> R[Resend email]
 ```
 
-### Step 1: Clone the Repository
+## 🚀 Run it locally
+
+You need Node.js 20.9 or newer, and free [Clerk](https://clerk.com) and [Convex](https://convex.dev) accounts.
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/spliter.git
-cd spliter
-```
-
-### Step 2: Install Dependencies
-
-```bash
+git clone https://github.com/sahastraWin/spliter-master.git
+cd spliter-master
 npm install
 ```
 
-### Step 3: Set Up Clerk (Authentication)
+Create `.env.local`:
 
-1. Go to [https://clerk.com](https://clerk.com) and create a free account
-2. Create a new application
-3. Copy your API keys from the Clerk dashboard
+```env
+# Clerk
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
+CLERK_SECRET_KEY=sk_test_...
+CLERK_JWT_ISSUER_DOMAIN=https://your-app.clerk.accounts.dev
+NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
+NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
 
-### Step 4: Set Up Convex (Database)
+# Convex (written for you by `npx convex dev`)
+CONVEX_DEPLOYMENT=dev:...
+NEXT_PUBLIC_CONVEX_URL=https://your-project.convex.cloud
+
+# Only needed for the email jobs
+GEMINI_API_KEY=...
+RESEND_API_KEY=re_...
+INNGEST_EVENT_KEY=...
+INNGEST_SIGNING_KEY=...
+```
+
+Then:
+
+1. In Clerk, create a JWT template named `convex`.
+2. In the Convex dashboard, set `CLERK_JWT_ISSUER_DOMAIN` to the same value as above.
+3. Run these in two terminals:
 
 ```bash
 npx convex dev
 ```
-
-This will prompt you to log in and create a new Convex project. Copy the deployment URL shown.
-
-### Step 5: Set Up Inngest (Background Jobs)
-
-1. Go to [https://www.inngest.com](https://www.inngest.com) and create a free account
-2. Copy your Event Key and Signing Key from the dashboard
-
-### Step 6: Set Up Resend (Email)
-
-1. Go to [https://resend.com](https://resend.com) and create a free account
-2. Generate an API key
-
-### Step 7: Configure Environment Variables
-
-```bash
-cp .env.example .env.local
-```
-
-Edit `.env.local`:
-
-```env
-# Clerk Authentication
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
-CLERK_SECRET_KEY=sk_test_...
-NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
-NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
-
-# Convex
-NEXT_PUBLIC_CONVEX_URL=https://your-project.convex.cloud
-
-# Gemini AI
-GEMINI_API_KEY=your-gemini-api-key
-
-# Inngest
-INNGEST_EVENT_KEY=your-inngest-event-key
-INNGEST_SIGNING_KEY=your-inngest-signing-key
-
-# Resend (Email)
-RESEND_API_KEY=re_...
-```
-
-### Step 8: Start the Development Server
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) 🎉
+Open <http://localhost:3000>. To try an expense with someone, sign up with a second account first: you can only add people who already use the app.
 
-In a separate terminal, keep Convex running:
+## ⚙️ Background jobs
 
-```bash
-npx convex dev
-```
-
----
-
-## 📁 Project Structure
-
-```
-spliter/
-├── app/
-│   ├── (auth)/
-│   │   ├── sign-in/              # Custom Clerk sign-in page
-│   │   └── sign-up/              # Custom Clerk sign-up page
-│   ├── (main)/
-│   │   ├── dashboard/            # Main dashboard — balances overview
-│   │   ├── contacts/             # 1-on-1 expense tracking
-│   │   ├── groups/               # Group expense management
-│   │   │   └── [groupId]/        # Individual group page
-│   │   └── layout.tsx            # Authenticated layout with header
-│   ├── api/
-│   │   └── inngest/              # Inngest CRON job handlers
-│   ├── globals.css
-│   └── layout.tsx                # Root layout
-├── components/
-│   ├── ui/                       # Shadcn UI components
-│   ├── header.tsx                # App header with nav
-│   ├── expense-form.tsx          # Create/edit expense UI
-│   └── settlement-form.tsx       # Log payment UI
-├── convex/
-│   ├── schema.ts                 # Convex database schema
-│   ├── users.ts                  # User mutations & queries
-│   ├── groups.ts                 # Group mutations & queries
-│   ├── expenses.ts               # Expense mutations & queries
-│   └── settlements.ts            # Settlement mutations & queries
-├── inngest/
-│   ├── client.ts                 # Inngest client setup
-│   ├── payment-reminders.ts      # Automated reminder CRON
-│   └── ai-insights.ts            # Gemini AI insights CRON
-├── lib/
-│   └── utils.ts                  # Shared utilities
-├── public/
-│   ├── hero.png
-│   └── logos/
-├── .env.example
-├── next.config.ts
-├── tailwind.config.ts
-└── tsconfig.json
-```
-
----
-
-## 🤖 AI Architecture
-
-### How Gemini AI Works Here
-
-Splitr uses **Google Gemini AI** for generating personalized spending insights per user. This runs as a background job via Inngest — not on every request — keeping it fast and cost-efficient.
-
-```
-Inngest CRON (weekly) → Fetch user's expense history from Convex
-                       → Send to Gemini AI with context prompt
-                       → Store AI insights back in Convex
-                       → Display on user dashboard
-```
-
-### Why Gemini for This Use Case
-
-- **Cost-effective** for periodic, batch insight generation
-- **Natural language summaries** of spending patterns (e.g. "You spent 40% more on dining this month")
-- **No sensitive financial data** leaves the app — only aggregated totals are sent
-
----
-
-## ⚙️ Background Jobs (Inngest)
-
-Splitr uses **Inngest** for two automated CRON jobs:
-
-| Job | Schedule | What it does |
+| Job | Schedule (UTC) | What it sends |
 |---|---|---|
-| Payment Reminders | Daily | Finds unsettled debts and emails reminders via Resend |
-| AI Insights | Weekly | Generates Gemini AI spending summaries per user |
+| Payment reminders | Daily, 10:00 | Outstanding one-to-one balances |
+| Spending insights | 1st of the month, 08:00 | A Gemini summary of last month's expenses |
 
-These run fully server-side with zero manual intervention. No cron infrastructure to manage — Inngest handles retries, logs, and monitoring.
+The insights job sends your expense records to Google Gemini. The sender address is Resend's test address, which only delivers to your own Resend account until you verify a domain.
 
----
+## 🌍 Deploy
 
-## 🌍 Deployment Guide
-
-### Option 1: Vercel (Recommended)
-
-1. Push code to GitHub
-2. Go to [vercel.com](https://vercel.com) → New Project → Import from GitHub
-3. Add all environment variables from `.env.local`
-4. Deploy — done! 🎉
-
-For Inngest, register your production endpoint:
-```
-https://your-app.vercel.app/api/inngest
-```
-
-### Option 2: Self-Hosted (Docker)
-
-```dockerfile
-FROM node:20-alpine
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci --only=production
-COPY . .
-RUN npm run build
-EXPOSE 3000
-CMD ["npm", "start"]
-```
+1. Import the repository in [Vercel](https://vercel.com/new) and add the environment variables.
+2. Publish backend changes to Convex:
 
 ```bash
-docker build -t spliter .
-docker run -p 3000:3000 --env-file .env.local spliter
+npx convex deploy
 ```
 
----
+3. In Inngest, register `https://<your-domain>/api/inngest`.
 
-## 📝 Available Scripts
+Pushing to `main` redeploys the site. It does **not** redeploy Convex functions, so run step 2 when anything in `convex/` changes.
 
-```bash
-npm run dev           # Start development server (hot reload)
-npm run build         # Build for production
-npm run start         # Start production server
-npm run lint          # Run ESLint
-npx convex dev        # Start Convex local dev server
-npx convex deploy     # Deploy Convex functions to production
+## 📁 Project structure
+
+```
+app/
+  (auth)/               sign-in and sign-up
+  (main)/               dashboard, contacts, groups, person, expenses, settlements
+  api/inngest/          job endpoint
+components/
+  ui/                   shadcn primitives
+  shared/               page header, split bar, empty and loading states
+convex/                 schema, queries and mutations
+lib/                    money formatting, categories, Inngest jobs
 ```
 
----
+## 📝 Scripts
 
-## 🎯 Key Technical Decisions
-
-**Why Convex over a traditional database?**
-Real-time sync is core to Splitr — when a friend adds an expense, you see it instantly. Convex handles WebSocket subscriptions automatically with no extra setup.
-
-**Why Clerk over Auth.js / NextAuth?**
-Clerk provides production-grade auth (MFA, social logins, user management UI) with minimal code. For an expense app where trust matters, this is the right tradeoff.
-
-**Why Inngest for background jobs?**
-CRON jobs on serverless platforms (Vercel) are unreliable. Inngest gives reliable scheduling, retries, and full observability — critical for payment reminders that must actually send.
-
-**Why Gemini AI over OpenAI?**
-Gemini's free tier is generous enough for batch weekly insight generation at zero cost during development and low-traffic phases.
-
----
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Production build |
+| `npm run start` | Serve the build |
+| `npm run lint` | ESLint |
 
 ## 🤝 Contributing
 
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/your-feature`
-3. Commit changes: `git commit -m 'Add: your feature description'`
-4. Push: `git push origin feature/your-feature`
-5. Open a Pull Request
-
----
+Fork, create a branch, and open a pull request.
 
 ## 🙏 Acknowledgments
 
-- [RoadsideCoder](https://www.youtube.com/@RoadsideCoder) for the original tutorial inspiration
-- [Convex](https://convex.dev) for real-time database infrastructure
-- [Clerk](https://clerk.com) for authentication
-- [Inngest](https://inngest.com) for background job orchestration
-- [Shadcn UI](https://ui.shadcn.com) for the component library
-- [Resend](https://resend.com) for email delivery
-
----
-
-Built with ❤️ — Splitr: *Split expenses. Simplify life.*
+[RoadsideCoder](https://www.youtube.com/@RoadsideCoder) for the original tutorial inspiration, and the teams behind Convex, Clerk, Inngest, Resend and shadcn/ui.

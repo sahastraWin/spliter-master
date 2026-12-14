@@ -1,9 +1,11 @@
 "use client";
 
-import { useConvexQuery } from "@/hooks/use-convex-query";
+import { CircleCheck } from "lucide-react";
+import { EmptyState } from "@/components/shared/states";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { api } from "@/convex/_generated/api";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowUpCircle, ArrowDownCircle } from "lucide-react";
+import { useConvexQuery } from "@/hooks/use-convex-query";
+import { balanceTone, formatMoney, formatSigned } from "@/lib/money";
 
 /**
  * Expected `balances` shape (one object per member):
@@ -11,148 +13,62 @@ import { ArrowUpCircle, ArrowDownCircle } from "lucide-react";
  *   id:           string;           // user id
  *   name:         string;
  *   imageUrl?:    string;
- *   totalBalance: number;           // + ve ⇒ they are owed, – ve ⇒ they owe
+ *   totalBalance: number;           // + ve ⇒ they are owed, – ve ⇒ they owe
  *   owes:   { to: string;   amount: number }[];  // this member → others
  *   owedBy: { from: string; amount: number }[];  // others → this member
  * }
  */
 export function GroupBalances({ balances }) {
   const { data: currentUser } = useConvexQuery(api.users.getCurrentUser);
+  const me = balances?.find((b) => b.id === currentUser?._id);
 
-  /* ───── guards ────────────────────────────────────────────────────────── */
-  if (!balances?.length || !currentUser) {
-    return (
-      <div className="text-center py-4 text-muted-foreground">
-        No balance information available
-      </div>
-    );
-  }
-
-  /* ───── helpers ───────────────────────────────────────────────────────── */
-  const me = balances.find((b) => b.id === currentUser._id);
   if (!me) {
     return (
-      <div className="text-center py-4 text-muted-foreground">
-        You’re not part of this group
-      </div>
+      <p className="py-4 text-center text-muted-foreground">
+        No balance information available
+      </p>
     );
   }
 
   const userMap = Object.fromEntries(balances.map((b) => [b.id, b]));
+  const rows = [
+    ...me.owedBy.map(({ from, amount }) => ({ ...userMap[from], amount })),
+    ...me.owes.map(({ to, amount }) => ({ ...userMap[to], amount: -amount })),
+  ].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
 
-  // Who owes me?
-  const owedByMembers = me.owedBy
-    .map(({ from, amount }) => ({ ...userMap[from], amount }))
-    .sort((a, b) => b.amount - a.amount);
-
-  // Whom do I owe?
-  const owingToMembers = me.owes
-    .map(({ to, amount }) => ({ ...userMap[to], amount }))
-    .sort((a, b) => b.amount - a.amount);
-
-  const isAllSettledUp =
-    me.totalBalance === 0 &&
-    owedByMembers.length === 0 &&
-    owingToMembers.length === 0;
-
-  /* ───── UI ────────────────────────────────────────────────────────────── */
   return (
     <div className="space-y-4">
-      {/* Current user's total balance */}
-      <div className="text-center pb-4 border-b">
-        <p className="text-sm text-muted-foreground mb-1">Your balance</p>
+      <div>
+        <p className="text-sm text-muted-foreground">Your balance</p>
         <p
-          className={`text-2xl font-bold ${
-            me.totalBalance > 0
-              ? "text-green-600"
-              : me.totalBalance < 0
-                ? "text-red-600"
-                : ""
-          }`}
+          className={`figure font-display text-4xl font-extrabold ${balanceTone(me.totalBalance)}`}
         >
-          {me.totalBalance > 0
-            ? `+$${me.totalBalance.toFixed(2)}`
-            : me.totalBalance < 0
-              ? `-$${Math.abs(me.totalBalance).toFixed(2)}`
-              : "$0.00"}
-        </p>
-        <p className="text-sm text-muted-foreground mt-1">
-          {me.totalBalance > 0
-            ? "You are owed money"
-            : me.totalBalance < 0
-              ? "You owe money"
-              : "You are all settled up"}
+          {formatSigned(me.totalBalance)}
         </p>
       </div>
 
-      {isAllSettledUp ? (
-        <div className="text-center py-4">
-          <p className="text-muted-foreground">Everyone is settled up!</p>
-        </div>
+      {rows.length === 0 ? (
+        <EmptyState
+          icon={CircleCheck}
+          title="Everyone is settled up"
+          className="border-t pb-0"
+        />
       ) : (
-        <div className="space-y-4">
-          {/* People who owe the current user */}
-          {owedByMembers.length > 0 && (
-            <div>
-              <h3 className="text-sm font-medium flex items-center mb-3">
-                <ArrowUpCircle className="h-4 w-4 text-green-500 mr-2" />
-                Owed to you
-              </h3>
-              <div className="space-y-3">
-                {owedByMembers.map((member) => (
-                  <div
-                    key={member.id}
-                    className="flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Avatar className="h-8 w-8">
-                        <AvatarImage src={member.imageUrl} />
-                        <AvatarFallback>
-                          {member.name?.charAt(0) ?? "?"}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="text-sm">{member.name}</span>
-                    </div>
-                    <span className="font-medium text-green-600">
-                      ${member.amount.toFixed(2)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* People the current user owes */}
-          {owingToMembers.length > 0 && (
-            <div>
-              <h3 className="text-sm font-medium flex items-center mb-3">
-                <ArrowDownCircle className="h-4 w-4 text-red-500 mr-2" />
-                You owe
-              </h3>
-              <div className="space-y-3">
-                {owingToMembers.map((member) => (
-                  <div
-                    key={member.id}
-                    className="flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Avatar className="h-8 w-8">
-                        <AvatarImage src={member.imageUrl} />
-                        <AvatarFallback>
-                          {member.name?.charAt(0) ?? "?"}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="text-sm">{member.name}</span>
-                    </div>
-                    <span className="font-medium text-red-600">
-                      ${member.amount.toFixed(2)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        <ul className="divide-y border-t">
+          {rows.map((member) => (
+            <li key={member.id} className="flex items-center gap-3 py-2.5">
+              <UserAvatar user={member} className="size-8" />
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                {member.amount > 0
+                  ? `${member.name} owes you`
+                  : `You owe ${member.name}`}
+              </span>
+              <span className={`figure font-semibold ${balanceTone(member.amount)}`}>
+                {formatMoney(member.amount)}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
