@@ -24,19 +24,24 @@ export const createExpense = mutation({
     // Use centralized getCurrentUser function
     const user = await ctx.runQuery(internal.users.getCurrentUser);
 
-    // If there's a group, verify the user is a member
+    // Everyone on the expense must belong where it is being recorded
+    const involved = [args.paidByUserId, ...args.splits.map((s) => s.userId)];
+
     if (args.groupId) {
       const group = await ctx.db.get(args.groupId);
       if (!group) {
         throw new Error("Group not found");
       }
 
-      const isMember = group.members.some(
-        (member) => member.userId === user._id
-      );
-      if (!isMember) {
+      const isMember = (id) => group.members.some((m) => m.userId === id);
+      if (!isMember(user._id)) {
         throw new Error("You are not a member of this group");
       }
+      if (!involved.every(isMember)) {
+        throw new Error("Everyone on this expense must be a group member");
+      }
+    } else if (!involved.includes(user._id)) {
+      throw new Error("You must be part of the expense you are adding");
     }
 
     // Verify that splits add up to the total amount (with small tolerance for floating point issues)
