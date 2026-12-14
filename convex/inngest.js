@@ -1,10 +1,13 @@
 import { query } from "./_generated/server";
 import { v } from "convex/values";
+import { requireJobSecret } from "./jobSecret";
 
 // 1‑to‑1 debts netted against cases where the user
 // was the payer and against settlements already made.
 export const getUsersWithOutstandingDebts = query({
-  handler: async (ctx) => {
+  args: { secret: v.string() },
+  handler: async (ctx, args) => {
+    requireJobSecret(args.secret);
     const users = await ctx.db.query("users").collect();
     const result = [];
 
@@ -120,7 +123,9 @@ export const getUsersWithOutstandingDebts = query({
 
 // Get users with expenses for AI insights
 export const getUsersWithExpenses = query({
-  handler: async (ctx) => {
+  args: { secret: v.string() },
+  handler: async (ctx, args) => {
+    requireJobSecret(args.secret);
     const users = await ctx.db.query("users").collect();
     const result = [];
 
@@ -167,8 +172,9 @@ export const getUsersWithExpenses = query({
 
 // Get a specific user's expenses for the past month
 export const getUserMonthlyExpenses = query({
-  args: { userId: v.id("users") },
+  args: { secret: v.string(), userId: v.id("users") },
   handler: async (ctx, args) => {
+    requireJobSecret(args.secret);
     // Get current month start
     const now = new Date();
     const oneMonthAgo = new Date(now);

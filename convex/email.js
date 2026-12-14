@@ -1,10 +1,12 @@
 import { v } from "convex/values";
 import { action } from "./_generated/server";
 import { Resend } from "resend";
+import { requireJobSecret } from "./jobSecret";
 
 // Action to send email using Resend
 export const sendEmail = action({
   args: {
+    secret: v.string(),
     to: v.string(),
     subject: v.string(),
     html: v.string(),
@@ -12,6 +14,7 @@ export const sendEmail = action({
     apiKey: v.string(),
   },
   handler: async (ctx, args) => {
+    requireJobSecret(args.secret);
     const resend = new Resend(args.apiKey);
 
     try {

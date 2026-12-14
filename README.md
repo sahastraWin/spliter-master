@@ -104,6 +104,7 @@ CONVEX_DEPLOYMENT=dev:...
 NEXT_PUBLIC_CONVEX_URL=https://your-project.convex.cloud
 
 # Only needed for the email jobs
+JOBS_SECRET=a-long-random-string
 GEMINI_API_KEY=...
 RESEND_API_KEY=re_...
 INNGEST_EVENT_KEY=...
@@ -114,7 +115,8 @@ Then:
 
 1. In Clerk, create a JWT template named `convex`.
 2. In the Convex dashboard, set `CLERK_JWT_ISSUER_DOMAIN` to the same value as above.
-3. Run these in two terminals:
+3. For the email jobs, give Convex the same `JOBS_SECRET` as `.env.local`: `npx convex env set JOBS_SECRET <value>`.
+4. Run these in two terminals:
 
 ```bash
 npx convex dev
@@ -132,6 +134,8 @@ Open <http://localhost:3000>. To try an expense with someone, sign up with a sec
 |---|---|---|
 | Payment reminders | Daily, 10:00 | Outstanding one-to-one balances |
 | Spending insights | 1st of the month, 08:00 | A Gemini summary of last month's expenses |
+
+The jobs run without a signed-in user, so the functions they call require `JOBS_SECRET`. Set the same value in Vercel and in Convex (`npx convex env set --prod JOBS_SECRET <value>`); without it they refuse every call.
 
 The insights job sends your expense records to Google Gemini. The sender address is Resend's test address, which only delivers to your own Resend account until you verify a domain.
 
